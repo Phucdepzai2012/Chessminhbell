@@ -107,9 +107,10 @@
 
 <script type="module">
     import { initializeApp } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-app.js";
+    // Nhập thư viện Database
     import { getDatabase, ref, set, onValue, update, remove, get } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-database.js";
 
-    // ĐÃ DÁN CHÍNH XÁC CONFIG FIREBASE CỦA BẠN VÀO ĐÂY:
+    // Firebase thực tế của bạn
     const firebaseConfig = {
       apiKey: "AIzaSyCDQsJ_NrGK5ouRLS7vFr55OBZQ0nKhHSk",
       authDomain: "vietnam-life-game.firebaseapp.com",
@@ -121,11 +122,12 @@
       measurementId: "G-39VPPE1F9T"
     };
 
-    // Khởi tạo Firebase
+    // Khởi tạo Firebase App
     const app = initializeApp(firebaseConfig);
-    const db = getDatabase(app);
+    
+    // 🔥 ĐOẠN SỬA LỖI: Ép Firebase nhận diện đúng URL server Đông Nam Á của bạn
+    const db = getDatabase(app, firebaseConfig.databaseURL);
 
-    // Biến toàn cục hệ thống
     let user = { name: "Vô danh", avatar: "🦁" };
     let roomId = null;
     let myColor = 'white'; 
@@ -140,7 +142,6 @@
 
     const emojis = ["🦁", "🦊", "🦝", "🐱", "🐼", "🤖", "🥷", "🧙", "👽", "👑"];
 
-    // Vẽ danh sách Avatar chọn ban đầu
     emojis.forEach((em, i) => {
         let activeClass = i === 0 ? 'selected' : '';
         if(i===0) user.avatar = em;
@@ -158,17 +159,19 @@
         $('#' + screenId).addClass('active');
     }
 
-    // HÀM TẠO PHÒNG MỚI
+    // BẤM NÚT TẠO PHÒNG
     $('#btn-create-room').click(function() {
         let inputName = $('#username-input').val().trim();
         if(inputName) user.name = inputName;
         
-        roomId = Math.floor(1000 + Math.random() * 9000).toString(); // Mã 4 chữ số ngẫu nhiên
+        roomId = Math.floor(1000 + Math.random() * 9000).toString(); 
         isHost = true;
         myColor = 'white'; 
         
         gameRef = ref(db, 'rooms/' + roomId);
         
+        console.log("Đang thử kết nối gửi dữ liệu lên phòng:", roomId);
+
         set(gameRef, {
             id: roomId,
             status: 'waiting',
@@ -178,18 +181,20 @@
             fen: 'start',
             turn: 'w'
         }).then(() => {
+            // Thành công sẽ chạy vào đây
             $('#display-room-code').text(roomId);
             $('#host-settings').show();
             $('#lobby-status').text('Đang đợi người chơi thứ 2...');
             showScreen('screen-lobby');
             listenRoom();
         }).catch((error) => {
-            alert("Lỗi Firebase: Vui lòng kiểm tra lại tab Rules trong Realtime Database!");
+            // 🛑 NẾU BỊ LỖI, SẼ BẬT ĐÈN CẢNH BÁO POPUP THÔNG BÁO TẠI ĐÂY:
+            alert("LỖI KẾT NỐI: " + error.message + "\n\nHướng dẫn: Bạn cần kiểm tra lại mục kích hoạt Realtime Database hoặc tab Rules.");
             console.error(error);
         });
     });
 
-    // HÀM VÀO PHÒNG ĐÃ CÓ
+    // BẤM NÚT VÀO PHÒNG
     $('#btn-join-room').click(function() {
         let inputName = $('#username-input').val().trim();
         if(inputName) user.name = inputName;
@@ -217,12 +222,10 @@
                 listenRoom();
             });
         }).catch((error) => {
-            alert("Lỗi kết nối phòng!");
-            console.error(error);
+            alert("Lỗi kết nối vào phòng: " + error.message);
         });
     });
 
-    // CHỦ PHÒNG BẤM BẮT ĐẦU GAME
     $('#btn-start-game').click(function() {
         let mins = parseInt($('#time-select').val());
         gameMode = $('#mode-select').val();
@@ -238,35 +241,26 @@
         });
     });
 
-    // LẮNG NGHE ĐỒNG BỘ REALTIME TỪ FIREBASE
     function listenRoom() {
         onValue(gameRef, (snapshot) => {
             if (!snapshot.exists()) return;
             let room = snapshot.val();
 
-            // Cập nhật giao diện phòng chờ công khai
             if (room.status === 'ready' && isHost) {
                 $('#lobby-status').text(`Đối thủ [${room.p2.name}] đã vào phòng! Hãy bấm Bắt đầu.`);
             }
 
-            // Khi trận đấu chuyển trạng thái chơi ('playing')
             if (room.status === 'playing') {
                 if ($('#screen-game').hasClass('active') === false) {
                     setupGameUI(room);
                 }
-                
-                // Đồng bộ nước đi nếu thế trận FEN trên mạng khác với máy cục bộ
                 if (room.fen !== game.fen() && room.fen !== 'start') {
                     game.load(room.fen);
                     board.position(room.fen);
                     removeHighlight();
                     sourceSquare = null;
                 }
-                
-                // Cập nhật đồng hồ thời gian
                 updateClocks(room.clocks, room.turn);
-                
-                // Kiểm tra trạng thái ván đấu cục bộ
                 if (game.game_over()) {
                     handleGameOver();
                 }
@@ -274,7 +268,6 @@
         });
     }
 
-    // THIẾT LẬP GIAO DIỆN BÀN CỜ KHI VÀO TRẬN
     function setupGameUI(room) {
         showScreen('screen-game');
         game.reset();
@@ -287,7 +280,6 @@
             $('#btn-ai-hint').hide();
         }
 
-        // Đổ thông tin người chơi tương ứng Trắng / Đen
         if (myColor === 'white') {
             $('#my-name').text(room.p1.name); $('#my-avatar').text(room.p1.avatar);
             $('#opp-name').text(room.p2 ? room.p2.name : "Đối thủ"); $('#opp-avatar').text(room.p2 ? room.p2.avatar : "👤");
@@ -296,7 +288,6 @@
             $('#opp-name').text(room.p1.name); $('#opp-avatar').text(room.p1.avatar);
         }
 
-        // Vẽ bàn cờ Mobile style (Click-to-move)
         board = Chessboard('my-board', {
             draggable: false,
             position: 'start',
@@ -307,7 +298,6 @@
         setupClickMoveLogic();
     }
 
-    // LOGIC CHẠM ĐỂ DI CHUYỂN QUA MẠNG
     function setupClickMoveLogic() {
         $('#my-board').off('click').on('click', '.square-55d63', function() {
             let currentTurn = game.turn(); 
@@ -361,7 +351,6 @@
     function addHighlight(square) { $('#my-board .square-' + square).addClass('highlight-square'); }
     function removeHighlight() { $('#my-board .square-55d63').removeClass('highlight-square'); }
 
-    // ĐỒNG HỒ ĐẾM NGƯỢC THỜI-GIAN-THỰC
     function updateClocks(clocks, turn) {
         clearInterval(clockInterval);
         if(!clocks) return;
@@ -403,7 +392,6 @@
         else if(game.in_draw()) $('#game-info-text').text("🏁 HÒA CỜ!");
     }
 
-    // NÚT TRIỆU HỒI AI GỢI Ý TRONG CHẾ ĐỘ CỜ VUI
     $('#btn-ai-hint').click(function() {
         if(aiHintsLeft <= 0) return alert("Bạn đã dùng hết 3 quyền trợ giúp!");
         let currentTurn = game.turn();
@@ -425,7 +413,6 @@
         });
     });
 
-    // THOÁT PHÒNG
     $('#btn-leave-game').click(function() {
         if(confirm("Bạn có chắc chắn muốn rời phòng?")) {
             clearInterval(clockInterval);
