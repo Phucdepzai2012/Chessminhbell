@@ -1,0 +1,445 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Sàn Đấu Cờ Vua Thiên Tài</title>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/chessboard-js/1.0.0/chessboard-1.0.0.min.css">
+    <style>
+        body { 
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; 
+            background-color: #312e2b; color: #fff; margin: 0; padding: 10px;
+            display: flex; justify-content: center; align-items: center; min-height: 100vh; box-sizing: border-box;
+        }
+        .screen { display: none; width: 100%; max-width: 450px; background: #262421; padding: 20px; border-radius: 12px; box-shadow: 0 8px 24px rgba(0,0,0,0.3); text-align: center; box-sizing: border-box;}
+        .active { display: block; }
+        h1, h2 { color: #81b64c; margin-top: 0; }
+        input, select { width: 100%; padding: 12px; margin: 10px 0; border-radius: 6px; border: 1px solid #403d39; background: #3c3934; color: #fff; font-size: 16px; box-sizing: border-box; }
+        button { width: 100%; padding: 14px; margin: 8px 0; font-size: 16px; font-weight: bold; border-radius: 6px; border: none; cursor: pointer; transition: 0.2s; background: #81b64c; color: #fff; }
+        button:hover { background: #a3d96c; }
+        .btn-secondary { background: #45423e; }
+        .btn-secondary:hover { background: #56534e; }
+        
+        /* Avatar Selector */
+        .avatar-grid { display: grid; grid-template-columns: repeat(5, 1fr); gap: 10px; margin: 15px 0; }
+        .avatar-item { font-size: 28px; padding: 8px; border: 2px solid transparent; border-radius: 8px; cursor: pointer; background: #312e2b; }
+        .avatar-item.selected { border-color: #81b64c; background: #3c3934; }
+        
+        /* Game Layout */
+        .player-bar { display: flex; align-items: center; justify-content: space-between; padding: 8px 12px; background: #21201e; border-radius: 6px; margin: 5px 0; font-weight: bold; }
+        .player-info { display: flex; align-items: center; gap: 8px; }
+        .timer { background: #fff; color: #000; padding: 4px 10px; border-radius: 4px; font-mono: monospace; font-size: 18px; }
+        #my-board { width: 100%; max-width: 390px; margin: 10px auto; touch-action: none; }
+        .highlight-square { box-shadow: inset 0 0 0 4px #f1c40f !important; background-color: rgba(241, 196, 15, 0.4) !important; }
+        #game-info-text { margin-top: 10px; padding: 10px; background: #312e2b; border-radius: 6px; font-weight: bold; color: #f1c40f; }
+    </style>
+</head>
+<body>
+
+    <!-- MÀN HÌNH 1: ĐĂNG NHẬP / CHỌN TÊN / AVATAR -->
+    <div id="screen-login" class="screen active">
+        <h1>⚔️ CỜ VUA THIÊN TÀI</h1>
+        <input type="text" id="username-input" placeholder="Nhập tên của bạn..." maxlength="15">
+        <label style="font-weight: bold; color: #bbb;">Chọn Avatar của bạn:</label>
+        <div class="avatar-grid" id="avatar-picker"></div>
+        <button id="btn-create-room">🧱 Tạo Phòng Mới</button>
+        <div style="margin: 15px 0; color: #777;">— HOẶC —</div>
+        <input type="text" id="room-code-input" placeholder="Nhập Mã Phòng để vào..." maxlength="4" style="text-align: center; text-transform: uppercase;">
+        <button id="btn-join-room" class="btn-secondary">🔑 Vào Phòng</button>
+    </div>
+
+    <!-- MÀN HÌNH 2: PHÒNG CHỜ (LOBBY) -->
+    <div id="screen-lobby" class="screen">
+        <h2>🏠 Phòng Chờ</h2>
+        <div style="font-size: 24px; margin: 15px 0;">Mã phòng của bạn: <b id="display-room-code" style="color: #f1c40f; font-size: 32px;">----</b></div>
+        <p style="color: #aaa;" id="lobby-status">Đang đợi đối thủ tham gia...</p>
+        
+        <div id="host-settings" style="display: none; border-top: 1px solid #403d39; padding-top: 15px; text-align: left;">
+            <label>⏱️ Thời gian ván đấu (Phút):</label>
+            <select id="time-select">
+                <option value="1">1 phút (Siêu chớp)</option>
+                <option value="2">2 phút</option>
+                <option value="3">3 phút (Chớp)</option>
+                <option value="4">4 phút</option>
+                <option value="5">5 phút (Blitz)</option>
+                <option value="10" selected>10 phút (Rapid)</option>
+                <option value="20">20 phút</option>
+                <option value="30">30 phút</option>
+                <option value="40">40 phút</option>
+                <option value="50">50 phút</option>
+                <option value="60">60 phút (Tiêu chuẩn)</option>
+            </select>
+            <label>🎭 Chế độ chơi:</label>
+            <select id="mode-select">
+                <option value="normal">Cờ truyền thống (Bình thường)</option>
+                <option value="fun">Cờ Vui (Mỗi bên có 3 quyền AI gợi ý nước đi)</option>
+            </select>
+            <button id="btn-start-game" style="margin-top: 15px;">🚀 Bắt Đầu Trận Đấu</button>
+        </div>
+    </div>
+
+    <!-- MÀN HÌNH 3: BÀN CỜ ĐẤU (GAMEPLAY) -->
+    <div id="screen-game" class="screen">
+        <!-- Thông tin Đối Thủ (Phía trên) -->
+        <div class="player-bar">
+            <div class="player-info">
+                <span id="opp-avatar" style="font-size: 24px;">👤</span>
+                <span id="opp-name">Đối thủ</span>
+            </div>
+            <div class="timer" id="opp-timer">10:00</div>
+        </div>
+
+        <!-- BÀN CỜ -->
+        <div id="my-board"></div>
+
+        <!-- Thông tin Bản Thân (Phía dưới) -->
+        <div class="player-bar">
+            <div class="player-info">
+                <span id="my-avatar" style="font-size: 24px;">👤</span>
+                <span id="my-name">Bạn</span>
+            </div>
+            <div class="timer" id="my-timer">10:00</div>
+        </div>
+
+        <div id="game-info-text">Trận đấu bắt đầu!</div>
+        
+        <!-- Nút Trợ Giúp AI (Chỉ hiện khi chơi Cờ Vui) -->
+        <button id="btn-ai-hint" style="background: #2980b9; display: none; margin-top: 10px;">🤖 Triệu Hồi AI Gợi Ý (Còn 3)</button>
+        <button id="btn-leave-game" class="btn-secondary" style="margin-top: 5px; padding: 8px;">🏳️ Rời phòng</button>
+    </div>
+
+<!-- CÀI ĐẶT THƯ VIỆN CẦN THIẾT -->
+<script src="https://code.jquery.com/jquery-3.5.1.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/chess.js/0.10.3/chess.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/chessboard-js/1.0.0/chessboard-1.0.0.min.js"></script>
+
+<!-- NHÚNG FIREBASE (Kết nối mạng realtime) -->
+<script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-app.js";
+    import { getDatabase, ref, set, onValue, update, remove, get } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-database.js";
+
+    // 🔴 CẤU HÌNH HỆ THỐNG FIREBASE MIỄN PHÍ CỦA BẠN VÀO ĐÂY:
+    const firebaseConfig = {
+        apiKey: "AIzaSyAs-YOUR-KEY",
+        authDomain: "your-project.firebaseapp.com",
+        databaseURL: "https://your-project-default-rtdb.firebaseio.com",
+        projectId: "your-project",
+        storageBucket: "your-project.appspot.com",
+        messagingSenderId: "123456789",
+        appId: "1:1234:web:abcd"
+    };
+
+    // Khởi tạo Firebase
+    const app = initializeApp(firebaseConfig);
+    const db = getDatabase(app);
+
+    // Biến toàn cục hệ thống
+    let user = { name: "Vô danh", avatar: "🦁" };
+    let roomId = null;
+    let myColor = 'white'; 
+    let isHost = false;
+    let board = null;
+    let game = new Chess();
+    let sourceSquare = null;
+    let gameRef = null;
+    let clockInterval = null;
+    let aiHintsLeft = 3;
+    let gameMode = 'normal';
+
+    const emojis = ["🦁", "🦊", "🦝", "🐱", "🐼", "🤖", "🥷", "🧙", "👽", "👑"];
+
+    // Vẽ danh sách Avatar chọn ban đầu
+    emojis.forEach((em, i) => {
+        let activeClass = i === 0 ? 'selected' : '';
+        if(i===0) user.avatar = em;
+        $('#avatar-picker').append(`<div class="avatar-item ${activeClass}">${em}</div>`);
+    });
+
+    $(document).on('click', '.avatar-item', function() {
+        $('.avatar-item').removeClass('selected');
+        $(this).addClass('selected');
+        user.avatar = $(this).text();
+    });
+
+    function showScreen(screenId) {
+        $('.screen').removeClass('active');
+        $('#' + screenId).addClass('active');
+    }
+
+    // HÀM TẠO PHÒNG MỚI
+    $('#btn-create-room').click(function() {
+        let inputName = $('#username-input').val().trim();
+        if(inputName) user.name = inputName;
+        
+        roomId = Math.floor(1000 + Math.random() * 9000).toString(); // Mã 4 chữ số ngẫu nhiên
+        isHost = true;
+        myColor = 'white'; 
+        
+        gameRef = ref(db, 'rooms/' + roomId);
+        
+        set(gameRef, {
+            id: roomId,
+            status: 'waiting',
+            timeLimit: 10,
+            mode: 'normal',
+            p1: { name: user.name, avatar: user.avatar, color: 'white' },
+            fen: 'start',
+            turn: 'w'
+        }).then(() => {
+            $('#display-room-code').text(roomId);
+            $('#host-settings').show();
+            $('#lobby-status').text('Đang đợi người chơi thứ 2...');
+            showScreen('screen-lobby');
+            listenRoom();
+        });
+    });
+
+    // HÀM VÀO PHÒNG ĐÃ CÓ
+    $('#btn-join-room').click(function() {
+        let inputName = $('#username-input').val().trim();
+        if(inputName) user.name = inputName;
+        let code = $('#room-code-input').val().trim().toUpperCase();
+        if(!code) return alert("Vui lòng nhập mã phòng!");
+
+        get(ref(db, 'rooms/' + code)).then((snapshot) => {
+            if(!snapshot.exists()) return alert("Không tìm thấy phòng này!");
+            let roomData = snapshot.val();
+            if(roomData.status !== 'waiting') return alert("Phòng đã đầy hoặc trận đấu đã chạy!");
+
+            roomId = code;
+            isHost = false;
+            myColor = 'black'; 
+            gameRef = ref(db, 'rooms/' + roomId);
+
+            update(gameRef, {
+                p2: { name: user.name, avatar: user.avatar, color: 'black' },
+                status: 'ready'
+            }).then(() => {
+                $('#display-room-code').text(roomId);
+                $('#host-settings').hide();
+                $('#lobby-status').text('Đang đợi chủ phòng bấm bắt đầu...');
+                showScreen('screen-lobby');
+                listenRoom();
+            });
+        });
+    });
+
+    // CHỦ PHÒNG BẤM BẮT ĐẦU GAME
+    $('#btn-start-game').click(function() {
+        let mins = parseInt($('#time-select').val());
+        gameMode = $('#mode-select').val();
+        let initialMs = mins * 60 * 1000;
+        
+        update(gameRef, {
+            status: 'playing',
+            timeLimit: mins,
+            mode: gameMode,
+            clocks: { w: initialMs, b: initialMs, lastUpdate: Date.now() },
+            fen: 'start',
+            turn: 'w'
+        });
+    });
+
+    // LẮNG NGHE ĐỒNG BỘ REALTIME TỪ FIREBASE
+    function listenRoom() {
+        onValue(gameRef, (snapshot) => {
+            if (!snapshot.exists()) return;
+            let room = snapshot.val();
+
+            // Cập nhật giao diện phòng chờ công khai
+            if (room.status === 'ready' && isHost) {
+                $('#lobby-status').text(`Đối thủ [${room.p2.name}] đã vào phòng! Hãy bấm Bắt đầu.`);
+            }
+
+            // Khi trận đấu chuyển trạng thái chơi ('playing')
+            if (room.status === 'playing') {
+                if ($('#screen-game').hasClass('active') === false) {
+                    setupGameUI(room);
+                }
+                
+                // Đồng bộ nước đi nếu thế trận FEN trên mạng khác với máy cục bộ
+                if (room.fen !== game.fen() && room.fen !== 'start') {
+                    game.load(room.fen);
+                    board.position(room.fen);
+                    removeHighlight();
+                    sourceSquare = null;
+                }
+                
+                // Cập nhật đồng hồ thời gian
+                updateClocks(room.clocks, room.turn);
+                
+                // Kiểm tra trạng thái ván đấu cục bộ
+                if (game.game_over()) {
+                    handleGameOver();
+                }
+            }
+        });
+    }
+
+    // THIẾT LẬP GIAO DIỆN BÀN CỜ KHI VÀO TRẬN
+    function setupGameUI(room) {
+        showScreen('screen-game');
+        game.reset();
+        gameMode = room.mode;
+        aiHintsLeft = 3;
+
+        if (gameMode === 'fun') {
+            $('#btn-ai-hint').show().text(`🤖 Triệu Hồi AI Gợi Ý (Còn ${aiHintsLeft})`);
+        } else {
+            $('#btn-ai-hint').hide();
+        }
+
+        // Đổ thông tin người chơi tương ứng Trắng / Đen
+        if (myColor === 'white') {
+            $('#my-name').text(room.p1.name); $('#my-avatar').text(room.p1.avatar);
+            $('#opp-name').text(room.p2 ? room.p2.name : "Đối thủ"); $('#opp-avatar').text(room.p2 ? room.p2.avatar : "👤");
+        } else {
+            $('#my-name').text(room.p2.name); $('#my-avatar').text(room.p2.avatar);
+            $('#opp-name').text(room.p1.name); $('#opp-avatar').text(room.p1.avatar);
+        }
+
+        // Vẽ bàn cờ Mobile style (Click-to-move)
+        board = Chessboard('my-board', {
+            draggable: false,
+            position: 'start',
+            orientation: myColor,
+            pieceTheme: 'https://chessboardjs.com/img/chesspieces/wikipedia/{piece}.png'
+        });
+
+        setupClickMoveLogic();
+    }
+
+    // LOGIC CHẠM ĐỂ DI CHUYỂN QUA MẠNG
+    function setupClickMoveLogic() {
+        $('#my-board').off('click').on('click', '.square-55d63', function() {
+            // Lấy lượt đi hiện tại từ game mạng
+            let currentTurn = game.turn(); 
+            if ((myColor === 'white' && currentTurn !== 'w') || (myColor === 'black' && currentTurn !== 'b')) {
+                $('#game-info-text').text("Chưa tới lượt của bạn!");
+                return; 
+            }
+
+            let square = $(this).attr('data-square');
+            let piece = game.get(square);
+
+            if (sourceSquare === null) {
+                if (piece && piece.color === currentTurn) {
+                    sourceSquare = square;
+                    addHighlight(square);
+                }
+            } else {
+                let oldSource = sourceSquare;
+                let move = game.move({ from: sourceSquare, to: square, promotion: 'q' });
+
+                if (move !== null) {
+                    // Nếu nước đi đúng luật, cập nhật thẳng lên Firebase
+                    removeHighlight();
+                    sourceSquare = null;
+                    
+                    // Tính toán trừ thời gian trực tiếp trước khi gửi lên mạng
+                    get(ref(db, 'rooms/' + roomId + '/clocks')).then((snap) => {
+                        let clocks = snap.val();
+                        let now = Date.now();
+                        let elapsed = now - clocks.lastUpdate;
+                        if(currentTurn === 'w') clocks.w -= elapsed; else clocks.b -= elapsed;
+                        clocks.lastUpdate = now;
+
+                        update(gameRef, {
+                            fen: game.fen(),
+                            turn: currentTurn === 'w' ? 'b' : 'w',
+                            clocks: clocks
+                        });
+                    });
+                } else {
+                    if (piece && piece.color === currentTurn) {
+                        removeHighlight();
+                        sourceSquare = square;
+                        addHighlight(square);
+                    } else {
+                        removeHighlight();
+                        sourceSquare = null;
+                    }
+                }
+            }
+        });
+    }
+
+    function addHighlight(square) { $('#my-board .square-' + square).addClass('highlight-square'); }
+    function removeHighlight() { $('#my-board .square-55d63').removeClass('highlight-square'); }
+
+    // ĐỒNG HỒ ĐẾM NGƯỢC THỜI-GIAN-THỰC ĐỒNG BỘ 2 MÁY
+    function updateClocks(clocks, turn) {
+        clearInterval(clockInterval);
+        if(!clocks) return;
+
+        let baseW = clocks.w;
+        let baseB = clocks.b;
+        let lastUpdate = clocks.lastUpdate;
+
+        clockInterval = setInterval(() => {
+            let now = Date.now();
+            let diff = now - lastUpdate;
+
+            let currentW = turn === 'w' ? baseW - diff : baseW;
+            let currentB = turn === 'b' ? baseB - diff : baseB;
+
+            if(currentW <= 0 || currentB <= 0) {
+                clearInterval(clockInterval);
+                update(gameRef, { status: 'gameover', reason: currentW <= 0 ? 'Trắng hết giờ' : 'Đen hết giờ' });
+                $('#game-info-text').text(currentW <= 0 ? "🏁 Trắng thua cuộc do hết giờ!" : "🏁 Đen thua cuộc do hết giờ!");
+                return;
+            }
+
+            formatTimeDisplay(currentW, 'white');
+            formatTimeDisplay(currentB, 'black');
+        }, 100);
+    }
+
+    function formatTimeDisplay(ms, color) {
+        let totalSecs = Math.ceil(ms / 1000);
+        let m = Math.floor(totalSecs / 60);
+        let s = totalSecs % 60;
+        let str = (m < 10 ? '0' : '') + m + ':' + (s < 10 ? '0' : '') + s;
+        if(myColor === color) $('#my-timer').text(str); else $('#opp-timer').text(str);
+    }
+
+    function handleGameOver() {
+        clearInterval(clockInterval);
+        if(game.in_checkmate()) $('#game-info-text').text("🏁 CHIẾU BÍ! Trận đấu kết thúc.");
+        else if(game.in_draw()) $('#game-info-text').text("🏁 HÒA CỜ!");
+    }
+
+    // 🤖 NÚT TRIỆU HỒI AI GỢI Ý TRONG CHẾ ĐỘ CỜ VUI
+    $('#btn-ai-hint').click(function() {
+        if(aiHintsLeft <= 0) return alert("Bạn đã dùng hết 3 quyền trợ giúp!");
+        let currentTurn = game.turn();
+        if ((myColor === 'white' && currentTurn !== 'w') || (myColor === 'black' && currentTurn !== 'b')) {
+            return alert("Chưa tới lượt bạn, không thể xin gợi ý!");
+        }
+
+        aiHintsLeft--;
+        $('#btn-ai-hint').text(`🤖 Triệu Hồi AI Gợi Ý (Còn ${aiHintsLeft})`);
+        $('#game-info-text').text("🤖 AI Thiên tài đang bói nước đi...");
+
+        $.getJSON(`https://stockfish.online/api/s/v2.php?fen=${encodeURIComponent(game.fen())}&depth=10`, function(data) {
+            if (data && data.success && data.bestmove) {
+                let bestMove = data.bestmove.split(' ')[1] || data.bestmove;
+                let from = bestMove.substring(0, 2).toUpperCase();
+                let to = bestMove.substring(2, 4).toUpperCase();
+                $('#game-info-text').html(`💡 AI khuyên bạn: Đi ô <b style="color:#e74c3c">${from}</b> sang ô <b style="color:#27ae60">${to}</b>`);
+            }
+        });
+    });
+
+    // THOÁT PHÒNG
+    $('#btn-leave-game').click(function() {
+        if(confirm("Bạn có chắc chắn muốn rời phòng?")) {
+            clearInterval(clockInterval);
+            remove(gameRef);
+            location.reload();
+        }
+    });
+</script>
+</body>
+</html>
+
