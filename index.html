@@ -36,7 +36,6 @@
 </head>
 <body>
 
-    <!-- MÀN HÌNH 1: ĐĂNG NHẬP / CHỌN TÊN / AVATAR -->
     <div id="screen-login" class="screen active">
         <h1>⚔️ CỜ VUA THIÊN TÀI</h1>
         <input type="text" id="username-input" placeholder="Nhập tên của bạn..." maxlength="15">
@@ -48,7 +47,6 @@
         <button id="btn-join-room" class="btn-secondary">🔑 Vào Phòng</button>
     </div>
 
-    <!-- MÀN HÌNH 2: PHÒNG CHỜ (LOBBY) -->
     <div id="screen-lobby" class="screen">
         <h2>🏠 Phòng Chờ</h2>
         <div style="font-size: 24px; margin: 15px 0;">Mã phòng của bạn: <b id="display-room-code" style="color: #f1c40f; font-size: 32px;">----</b></div>
@@ -78,9 +76,7 @@
         </div>
     </div>
 
-    <!-- MÀN HÌNH 3: BÀN CỜ ĐẤU (GAMEPLAY) -->
     <div id="screen-game" class="screen">
-        <!-- Thông tin Đối Thủ (Phía trên) -->
         <div class="player-bar">
             <div class="player-info">
                 <span id="opp-avatar" style="font-size: 24px;">👤</span>
@@ -89,10 +85,8 @@
             <div class="timer" id="opp-timer">10:00</div>
         </div>
 
-        <!-- BÀN CỜ -->
         <div id="my-board"></div>
 
-        <!-- Thông tin Bản Thân (Phía dưới) -->
         <div class="player-bar">
             <div class="player-info">
                 <span id="my-avatar" style="font-size: 24px;">👤</span>
@@ -103,30 +97,28 @@
 
         <div id="game-info-text">Trận đấu bắt đầu!</div>
         
-        <!-- Nút Trợ Giúp AI (Chỉ hiện khi chơi Cờ Vui) -->
         <button id="btn-ai-hint" style="background: #2980b9; display: none; margin-top: 10px;">🤖 Triệu Hồi AI Gợi Ý (Còn 3)</button>
         <button id="btn-leave-game" class="btn-secondary" style="margin-top: 5px; padding: 8px;">🏳️ Rời phòng</button>
     </div>
 
-<!-- CÀI ĐẶT THƯ VIỆN CẦN THIẾT -->
 <script src="https://code.jquery.com/jquery-3.5.1.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/chess.js/0.10.3/chess.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/chessboard-js/1.0.0/chessboard-1.0.0.min.js"></script>
 
-<!-- NHÚNG FIREBASE (Kết nối mạng realtime) -->
 <script type="module">
     import { initializeApp } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-app.js";
     import { getDatabase, ref, set, onValue, update, remove, get } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-database.js";
 
-    // 🔴 CẤU HÌNH HỆ THỐNG FIREBASE MIỄN PHÍ CỦA BẠN VÀO ĐÂY:
+    // ĐÃ DÁN CHÍNH XÁC CONFIG FIREBASE CỦA BẠN VÀO ĐÂY:
     const firebaseConfig = {
-        apiKey: "AIzaSyAs-YOUR-KEY",
-        authDomain: "your-project.firebaseapp.com",
-        databaseURL: "https://your-project-default-rtdb.firebaseio.com",
-        projectId: "your-project",
-        storageBucket: "your-project.appspot.com",
-        messagingSenderId: "123456789",
-        appId: "1:1234:web:abcd"
+      apiKey: "AIzaSyCDQsJ_NrGK5ouRLS7vFr55OBZQ0nKhHSk",
+      authDomain: "vietnam-life-game.firebaseapp.com",
+      databaseURL: "https://vietnam-life-game-default-rtdb.asia-southeast1.firebasedatabase.app",
+      projectId: "vietnam-life-game",
+      storageBucket: "vietnam-life-game.firebasestorage.app",
+      messagingSenderId: "134954120781",
+      appId: "1:134954120781:web:d7f762adb80bfce3140e04",
+      measurementId: "G-39VPPE1F9T"
     };
 
     // Khởi tạo Firebase
@@ -191,6 +183,9 @@
             $('#lobby-status').text('Đang đợi người chơi thứ 2...');
             showScreen('screen-lobby');
             listenRoom();
+        }).catch((error) => {
+            alert("Lỗi Firebase: Vui lòng kiểm tra lại tab Rules trong Realtime Database!");
+            console.error(error);
         });
     });
 
@@ -221,6 +216,9 @@
                 showScreen('screen-lobby');
                 listenRoom();
             });
+        }).catch((error) => {
+            alert("Lỗi kết nối phòng!");
+            console.error(error);
         });
     });
 
@@ -312,7 +310,6 @@
     // LOGIC CHẠM ĐỂ DI CHUYỂN QUA MẠNG
     function setupClickMoveLogic() {
         $('#my-board').off('click').on('click', '.square-55d63', function() {
-            // Lấy lượt đi hiện tại từ game mạng
             let currentTurn = game.turn(); 
             if ((myColor === 'white' && currentTurn !== 'w') || (myColor === 'black' && currentTurn !== 'b')) {
                 $('#game-info-text').text("Chưa tới lượt của bạn!");
@@ -328,15 +325,12 @@
                     addHighlight(square);
                 }
             } else {
-                let oldSource = sourceSquare;
                 let move = game.move({ from: sourceSquare, to: square, promotion: 'q' });
 
                 if (move !== null) {
-                    // Nếu nước đi đúng luật, cập nhật thẳng lên Firebase
                     removeHighlight();
                     sourceSquare = null;
                     
-                    // Tính toán trừ thời gian trực tiếp trước khi gửi lên mạng
                     get(ref(db, 'rooms/' + roomId + '/clocks')).then((snap) => {
                         let clocks = snap.val();
                         let now = Date.now();
@@ -367,7 +361,7 @@
     function addHighlight(square) { $('#my-board .square-' + square).addClass('highlight-square'); }
     function removeHighlight() { $('#my-board .square-55d63').removeClass('highlight-square'); }
 
-    // ĐỒNG HỒ ĐẾM NGƯỢC THỜI-GIAN-THỰC ĐỒNG BỘ 2 MÁY
+    // ĐỒNG HỒ ĐẾM NGƯỢC THỜI-GIAN-THỰC
     function updateClocks(clocks, turn) {
         clearInterval(clockInterval);
         if(!clocks) return;
@@ -409,7 +403,7 @@
         else if(game.in_draw()) $('#game-info-text').text("🏁 HÒA CỜ!");
     }
 
-    // 🤖 NÚT TRIỆU HỒI AI GỢI Ý TRONG CHẾ ĐỘ CỜ VUI
+    // NÚT TRIỆU HỒI AI GỢI Ý TRONG CHẾ ĐỘ CỜ VUI
     $('#btn-ai-hint').click(function() {
         if(aiHintsLeft <= 0) return alert("Bạn đã dùng hết 3 quyền trợ giúp!");
         let currentTurn = game.turn();
